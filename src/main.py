@@ -30,10 +30,23 @@ def build_table(sync, board):
         add_instagram_metrics(rows, sync["columns"].index(sync["post_link_column"]))
         header += list(config.INSTAGRAM_METRICS)
 
+    if sync.get("sort_by"):
+        sort_rows(rows, sync["columns"].index(sync["sort_by"]))
+
     # Never write a table whose values are shifted against the header.
     if any(len(row) != len(header) for row in rows):
         raise RuntimeError(f"{sync['name']}: rows do not match the {len(header)} columns, not writing")
     return header, rows
+
+
+def sort_rows(rows, index):
+    """Newest first by the date in this column, rows without a date last.
+
+    monday gives dates as text in ISO form (2026-11-28, or 2026-11-28 14:00 with a time), so sorting the
+    text sorts by date. Rows with the same date keep their board order.
+    """
+    rows.sort(key=lambda row: row[index], reverse=True)
+    rows.sort(key=lambda row: row[index] == "")
 
 
 def add_instagram_metrics(rows, link_index):
