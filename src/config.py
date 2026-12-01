@@ -57,6 +57,8 @@ PERCENT_COLUMNS = ["Engagement rate"]
 # every_minutes (optional): how often, default every SYNC_INTERVAL_SECONDS. A multiple of 10, e.g. 180 = every 3 hours
 #                  (at 00:00, 03:00, 06:00, ... UTC).
 # post_link_column (optional): add INSTAGRAM_METRICS after the columns, looked up by the link in this column
+# sort_by (optional): a date column from columns; rows are sorted newest first, rows without a date last.
+#                  Without it the rows are in board order.
 SYNCS = [
     {
         "name": "433 Awards 2026",
@@ -88,6 +90,7 @@ SYNCS = [
             "Project name",
         ],
         "post_link_column": "Post Link (My Del.)",
+        "sort_by": "Publish date",
     },
     {
         "name": "Deal Tracker",
