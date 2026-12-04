@@ -88,6 +88,7 @@ SYNCS = [
             "PM",
             "GD",
             "Project name",
+            "Type",
         ],
         "post_link_column": "Post Link (My Del.)",
         "sort_by": "Publish date",
