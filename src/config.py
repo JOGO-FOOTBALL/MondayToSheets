@@ -67,6 +67,7 @@ STORY_THUMBNAIL_COLUMN = "Thumbnail"  # filled with the thumbnail of the first s
 #                  (at 00:00, 03:00, 06:00, ... UTC).
 # post_link_column (optional): add INSTAGRAM_METRICS after the columns, looked up by the link in this column
 # story_link_column (optional): add STORY_METRICS after that, looked up by the story links in this column
+# updates_column (optional): add a column with this name holding all updates (comments) of the item, newest first
 # wrap_columns (optional): columns shown with text wrapping, so cells with several lines (e.g. links) show them all
 # sort_by (optional): a date column from columns; rows are sorted newest first, rows without a date last.
 #                  Without it the rows are in board order.
@@ -112,6 +113,7 @@ SYNCS = [
         "spreadsheet_id": "1EOlohxDUypR1hBATPy3KgTdU5NaGWTVDafMAAImiB1k",  # Outreach
         "tab": "Deal Tracker",
         "every_minutes": 180,
+        "updates_column": "Updates",
         "columns": [
             "Name",
             "Project name",
