@@ -49,6 +49,15 @@ INSTAGRAM_METRICS = {
 }
 PERCENT_COLUMNS = ["Engagement rate"]
 
+# --- Instagram story metrics, summed over all story links in the cell ---
+# Sheet column -> field in the stories table. A column that already exists (Views, Reach from the post
+# metrics) gets the story total added to it; any other column is added at the end.
+STORY_METRICS = {
+    "Views": "views",
+    "Story link clicks": "link_clicks",
+}
+STORY_THUMBNAIL_COLUMN = "Thumbnail"  # filled with the thumbnail of the first story (earliest timestamp)
+
 # --- What to sync: one block per monday board ---
 # board_id:        the number in the monday board URL
 # spreadsheet_id:  the ID in the Google Sheet URL (share the sheet with the service account as Editor)
@@ -57,6 +66,8 @@ PERCENT_COLUMNS = ["Engagement rate"]
 # every_minutes (optional): how often, default every SYNC_INTERVAL_SECONDS. A multiple of 10, e.g. 180 = every 3 hours
 #                  (at 00:00, 03:00, 06:00, ... UTC).
 # post_link_column (optional): add INSTAGRAM_METRICS after the columns, looked up by the link in this column
+# story_link_column (optional): add STORY_METRICS after that, looked up by the story links in this column
+# wrap_columns (optional): columns shown with text wrapping, so cells with several lines (e.g. links) show them all
 # sort_by (optional): a date column from columns; rows are sorted newest first, rows without a date last.
 #                  Without it the rows are in board order.
 SYNCS = [
@@ -91,6 +102,8 @@ SYNCS = [
             "Type",
         ],
         "post_link_column": "Post Link (My Del.)",
+        "story_link_column": "Post Link Story (My Del.)",
+        "wrap_columns": ["Post Link (My Del.)", "Post Link Story (My Del.)"],
         "sort_by": "Publish date",
     },
     {
