@@ -8,8 +8,10 @@ Copies monday boards into Google Sheet tabs, so people without monday can see th
 | [P8893 \| CC \| 433 Awards 2026](https://433-force.monday.com/boards/18437648212) | [433 Awards 2026 - Approach](https://docs.google.com/spreadsheets/d/1tjCpL-27djrMfVj4DTzosXvCWIn9e5VkfqonVEHE_-c/edit) → **Monday** | every 10 minutes |
 | [Deal Tracker](https://433-force.monday.com/boards/4676673163) | [Outreach](https://docs.google.com/spreadsheets/d/1EOlohxDUypR1hBATPy3KgTdU5NaGWTVDafMAAImiB1k/edit) → **Deal Tracker** | every 3 hours |
 
-For the Awards board, Instagram metrics (views, reach, likes, ...) from the data science database are added for
-each item with a **Post Link (My Del.)**.
+For the Awards board, Instagram metrics from the data science database are added: post metrics (views, reach,
+likes, ...) for each item with a **Post Link (My Del.)** (also `instagram.com/share/...` links), and story metrics
+(views in the same **Views** column, the first story's thumbnail in **Thumbnail**, plus **Story link clicks**, summed over all
+links) for each item with links in **Post Link Story (My Del.)** (`socials_analytics.instagram_stories`, matched on the permalink).
 
 - Each sync reads the board and rewrites its tab: new items appear, changes come through, deleted items
   disappear. Only the values are replaced; formatting stays.
