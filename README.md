@@ -6,7 +6,11 @@ Copies monday boards into Google Sheet tabs, so people without monday can see th
 | Board | Sheet → tab | How often |
 |---|---|---|
 | [P8893 \| CC \| 433 Awards 2026](https://433-force.monday.com/boards/18437648212) | [433 Awards 2026 - Approach](https://docs.google.com/spreadsheets/d/1tjCpL-27djrMfVj4DTzosXvCWIn9e5VkfqonVEHE_-c/edit) → **Monday** | every 10 minutes |
-| [Deal Tracker](https://433-force.monday.com/boards/4676673163) | [Outreach](https://docs.google.com/spreadsheets/d/1EOlohxDUypR1hBATPy3KgTdU5NaGWTVDafMAAImiB1k/edit) → **Deal Tracker** | every 3 hours |
+| [Deal Tracker](https://433-force.monday.com/boards/4676673163) | [Outreach](https://docs.google.com/spreadsheets/d/1EOlohxDUypR1hBATPy3KgTdU5NaGWTVDafMAAImiB1k/edit) → **Deal Tracker** | every day |
+
+The Deal Tracker tab also gets an **Updates** column with all updates (comments) of each item, newest first,
+each starting with date and author (replies indented). Google caps a cell at 50,000 characters; longer
+histories are cut off at the end.
 
 For the Awards board, Instagram metrics from the data science database are added: post metrics (views, reach,
 likes, ...) for each item with a **Post Link (My Del.)** (also `instagram.com/share/...` links), and story metrics
@@ -61,7 +65,7 @@ interactions = likes + comments + saves + shares; engagement rate = interactions
    to the dsdb Postgres server (`*.postgres.database.azure.com`). No incoming traffic, no storage.
 
 **Check:** the log shows lines like `433 Awards 2026: synced 190 items from 'P8893 | CC | 433 Awards 2026' to tab 'Monday'`,
-and every 3 hours one for `Deal Tracker` (about 3,300 items, takes about a minute).
+and every 3 hours one for `Deal Tracker` (about 3,300 items, takes a few minutes because of monday's rate limits).
 If the database can't be reached, the monday data is still written and only the metric columns stay empty
 (the log shows `Could not read the database`).
 
