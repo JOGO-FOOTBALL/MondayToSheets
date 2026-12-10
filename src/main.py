@@ -9,11 +9,12 @@ import hashlib
 import json
 import logging
 import time
+from datetime import datetime
 
 from src import config
 from src.monday_client import cell_value, fetch_board
 from src.sheets_writer import write_tab
-from src.socials_db import fetch_post_metrics, shortcode
+from src.socials_db import fetch_post_metrics, fetch_story_metrics, shortcode, story_numbers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logging.getLogger("azure").setLevel(logging.WARNING)
@@ -30,6 +31,9 @@ def build_table(sync, board):
         add_instagram_metrics(rows, sync["columns"].index(sync["post_link_column"]))
         header += list(config.INSTAGRAM_METRICS)
 
+    if sync.get("story_link_column"):
+        add_story_metrics(rows, header, sync["columns"].index(sync["story_link_column"]))
+
     if sync.get("sort_by"):
         sort_rows(rows, sync["columns"].index(sync["sort_by"]))
 
@@ -37,6 +41,40 @@ def build_table(sync, board):
     if any(len(row) != len(header) for row in rows):
         raise RuntimeError(f"{sync['name']}: rows do not match the {len(header)} columns, not writing")
     return header, rows
+
+
+def add_story_metrics(rows, header, link_index):
+    """Add the STORY_METRICS, summed over all story links in a row's cell. Empty when the database fails.
+
+    A column already in the header (Views, Reach) gets the story total added to its value; other columns
+    are appended to the header and the rows.
+    """
+    numbers_per_row = [story_numbers(row[link_index]) for row in rows]
+    try:
+        metrics = fetch_story_metrics([n for numbers in numbers_per_row for n in numbers])
+    except Exception:
+        log.exception("Could not read the database; story metrics stay empty this round")
+        metrics = {}
+
+    new_columns = [title for title in config.STORY_METRICS if title not in header]
+    positions = {title: header.index(title) for title in config.STORY_METRICS if title in header}
+    header += new_columns
+
+    for row, numbers in zip(rows, numbers_per_row):
+        stories = [metrics.get(n) for n in numbers]
+        row += [""] * len(new_columns)
+        for title, field in config.STORY_METRICS.items():
+            values = [s[field] for s in stories if s and s[field] is not None]
+            if not values:
+                continue
+            i = positions.get(title, header.index(title))
+            row[i] = (row[i] or 0) + sum(values)
+
+        # Thumbnail: the first story by time that has one.
+        if config.STORY_THUMBNAIL_COLUMN in header and not row[header.index(config.STORY_THUMBNAIL_COLUMN)]:
+            found = sorted((s for s in stories if s and s["thumbnail_url_abs"]), key=lambda s: s["timestamp_utc"] or datetime.max)
+            if found:
+                row[header.index(config.STORY_THUMBNAIL_COLUMN)] = found[0]["thumbnail_url_abs"]
 
 
 def sort_rows(rows, index):
@@ -71,7 +109,7 @@ def sync_one(sync, previous_hash=None):
         log.info("%s: no changes", sync["name"])
         return table_hash
 
-    write_tab(sync["spreadsheet_id"], sync["tab"], header, rows)
+    write_tab(sync["spreadsheet_id"], sync["tab"], header, rows, sync.get("wrap_columns", []))
     log.info("%s: synced %d items from '%s' to tab '%s'", sync["name"], len(rows), board["name"], sync["tab"])
     return table_hash
 

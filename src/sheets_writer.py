@@ -7,7 +7,7 @@ import gspread
 from src import config
 
 
-def write_tab(spreadsheet_id, tab_name, header, rows):
+def write_tab(spreadsheet_id, tab_name, header, rows, wrap_columns=()):
     sheet = gspread.service_account_from_dict(config.google_service_account()).open_by_key(spreadsheet_id)
     try:
         tab = sheet.worksheet(tab_name)
@@ -24,6 +24,7 @@ def write_tab(spreadsheet_id, tab_name, header, rows):
     tab.update(values=data, range_name="A1", value_input_option="RAW")  # RAW: never read as formulas
 
     _format_db_columns(sheet, tab, header)
+    _wrap_columns(sheet, tab, header, wrap_columns)
     tab.freeze(rows=1)
     tab.format("1:1", {"textFormat": {"bold": True}})
     tab.update_note("A1", f"Last sync: {datetime.now():%d-%m-%Y %H:%M}")
@@ -48,5 +49,22 @@ def _format_db_columns(sheet, tab, header):
                 "fields": "userEnteredFormat.numberFormat",
             }
         })
+    if requests:
+        sheet.batch_update({"requests": requests})
+
+
+def _wrap_columns(sheet, tab, header, titles):
+    """Text wrapping on these columns, so a cell with several lines (e.g. several links) shows all of them."""
+    requests = [
+        {
+            "repeatCell": {
+                "range": {"sheetId": tab.id, "startRowIndex": 1, "startColumnIndex": i, "endColumnIndex": i + 1},
+                "cell": {"userEnteredFormat": {"wrapStrategy": "WRAP"}},
+                "fields": "userEnteredFormat.wrapStrategy",
+            }
+        }
+        for i, title in enumerate(header)
+        if title in titles
+    ]
     if requests:
         sheet.batch_update({"requests": requests})
