@@ -12,7 +12,7 @@ import time
 from datetime import datetime
 
 from src import config
-from src.monday_client import cell_value, fetch_board
+from src.monday_client import cell_value, fetch_board, updates_text
 from src.sheets_writer import write_tab
 from src.socials_db import fetch_post_metrics, fetch_story_metrics, shortcode, story_numbers
 
@@ -33,6 +33,11 @@ def build_table(sync, board):
 
     if sync.get("story_link_column"):
         add_story_metrics(rows, header, sync["columns"].index(sync["story_link_column"]))
+
+    if sync.get("updates_column"):
+        header.append(sync["updates_column"])
+        for row, item in zip(rows, board["items"]):
+            row.append(updates_text(item))
 
     if sync.get("sort_by"):
         sort_rows(rows, sync["columns"].index(sync["sort_by"]))
@@ -101,7 +106,7 @@ def add_instagram_metrics(rows, link_index):
 
 
 def sync_one(sync, previous_hash=None):
-    board = fetch_board(sync["board_id"], sync["columns"])
+    board = fetch_board(sync["board_id"], sync["columns"], with_updates=bool(sync.get("updates_column")))
     header, rows = build_table(sync, board)
 
     table_hash = hashlib.sha256(json.dumps([header, rows], default=str).encode()).hexdigest()

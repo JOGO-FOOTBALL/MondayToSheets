@@ -25,6 +25,13 @@ _ITEM_FIELDS = """
         ... on FormulaValue { display_value }
     }
 """
+# Item updates (the comments under an item), with their replies.
+_UPDATE_FIELDS = """
+    updates(limit: 100) {
+        created_at creator { name } text_body
+        replies { created_at creator { name } text_body }
+    }
+"""
 
 
 def _query(query, variables, attempts=6):
@@ -47,7 +54,7 @@ def _query(query, variables, attempts=6):
         return body["data"]
 
 
-def fetch_board(board_id, titles):
+def fetch_board(board_id, titles, with_updates=False):
     """The board name, the column id for each of the given titles (same order), and all items in board order."""
     board = _query(
         "query ($ids: [ID!]) { boards(ids: $ids) { name columns { id title } groups { id position } } }",
@@ -65,10 +72,11 @@ def fetch_board(board_id, titles):
             log.warning("Column '%s' is not on board '%s' (renamed?), it stays empty", title, board["name"])
         column_ids.append(match)
     wanted = sorted({cid for cid in column_ids if cid and cid != "name"})
+    fields = _ITEM_FIELDS + (_UPDATE_FIELDS if with_updates else "")
 
     page = _query(
         f"""query ($ids: [ID!], $columns: [String!], $limit: Int!) {{
-              boards(ids: $ids) {{ items_page(limit: $limit) {{ cursor items {{ {_ITEM_FIELDS} }} }} }}
+              boards(ids: $ids) {{ items_page(limit: $limit) {{ cursor items {{ {fields} }} }} }}
             }}""",
         {"ids": [board_id], "columns": wanted, "limit": PAGE_SIZE},
     )["boards"][0]["items_page"]
@@ -76,7 +84,7 @@ def fetch_board(board_id, titles):
     while page["cursor"]:
         page = _query(
             f"""query ($cursor: String!, $columns: [String!], $limit: Int!) {{
-                  next_items_page(cursor: $cursor, limit: $limit) {{ cursor items {{ {_ITEM_FIELDS} }} }}
+                  next_items_page(cursor: $cursor, limit: $limit) {{ cursor items {{ {fields} }} }}
                 }}""",
             {"cursor": page["cursor"], "columns": wanted, "limit": PAGE_SIZE},
         )["next_items_page"]
@@ -96,3 +104,20 @@ def cell_value(item, column_id):
         if cv["id"] == column_id:
             return cv.get("display_value") or cv.get("text") or ""
     return ""
+
+
+def updates_text(item):
+    """All updates of an item in one text, newest first: 'dd-mm-yyyy Name:' then the text, replies indented."""
+
+    def entry(update, indent=""):
+        date = (update.get("created_at") or "")[:10]
+        date = f"{date[8:10]}-{date[5:7]}-{date[:4]}" if date else ""
+        author = (update.get("creator") or {}).get("name") or "?"
+        body = (update.get("text_body") or "").strip().replace("\n", "\n" + indent)
+        return f"{indent}{date} {author}:\n{indent}{body}"
+
+    parts = []
+    for update in item.get("updates") or []:  # monday returns them newest first
+        parts.append(entry(update))
+        parts += [entry(reply, "    ") for reply in update.get("replies") or []]
+    return "\n\n".join(parts)  # cut to the cell limit when written (sheets_writer)
