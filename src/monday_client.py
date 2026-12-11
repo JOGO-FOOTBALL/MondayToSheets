@@ -14,9 +14,11 @@ API_URL = "https://api.monday.com/v2"
 API_VERSION = "2025-04"
 PAGE_SIZE = 100
 
+FORMULAS_PER_QUERY = 10  # more in one query and monday returns some formula values empty
+
 # For these column types `text` is empty; the visible value is in display_value.
-_ITEM_FIELDS = """
-    id name group { id }
+_VALUE_FIELDS = """
+    id
     column_values(ids: $columns) {
         id text
         ... on MirrorValue { display_value }
@@ -25,6 +27,7 @@ _ITEM_FIELDS = """
         ... on FormulaValue { display_value }
     }
 """
+_ITEM_FIELDS = _VALUE_FIELDS + "name group { id }\n"
 # Item updates (the comments under an item), with their replies.
 _UPDATE_FIELDS = """
     updates(limit: 100) {
@@ -56,13 +59,7 @@ def _query(query, variables, attempts=6):
 
 def fetch_board(board_id, titles, with_updates=False):
     """The board name, the column id for each of the given titles (same order), and all items in board order."""
-    board = _query(
-        "query ($ids: [ID!]) { boards(ids: $ids) { name columns { id title } groups { id position } } }",
-        {"ids": [board_id]},
-    )["boards"]
-    if not board:
-        raise RuntimeError(f"Board {board_id} not found, or the token has no access to it")
-    board = board[0]
+    board = board_info(board_id)
 
     # One id per title, in the same order (a list, so a title listed twice still gets its own column).
     column_ids = []
@@ -71,14 +68,54 @@ def fetch_board(board_id, titles, with_updates=False):
         if match is None:
             log.warning("Column '%s' is not on board '%s' (renamed?), it stays empty", title, board["name"])
         column_ids.append(match)
-    wanted = sorted({cid for cid in column_ids if cid and cid != "name"})
-    fields = _ITEM_FIELDS + (_UPDATE_FIELDS if with_updates else "")
 
+    items = fetch_items(board, [cid for cid in column_ids if cid], with_updates)
+    return {"name": board["name"], "column_ids": column_ids, "items": items}
+
+
+def board_info(board_id):
+    """The board's name, columns (id, title, type) and groups."""
+    board = _query(
+        "query ($ids: [ID!]) { boards(ids: $ids) { name columns { id title type } groups { id position } } }",
+        {"ids": [board_id]},
+    )["boards"]
+    if not board:
+        raise RuntimeError(f"Board {board_id} not found, or the token has no access to it")
+    return {"id": board_id, **board[0]}
+
+
+def fetch_items(board, column_ids, with_updates=False):
+    """All items of the board (from board_info) with the values of these column ids, in board order.
+
+    With many formula columns in one query, monday silently returns some of them empty. So the formula
+    columns are fetched in batches of FORMULAS_PER_QUERY and merged per item.
+    """
+    wanted = sorted({cid for cid in column_ids if cid != "name"})
+    types = {c["id"]: c["type"] for c in board["columns"]}
+    formulas = [cid for cid in wanted if types.get(cid) == "formula"]
+    others = [cid for cid in wanted if types.get(cid) != "formula"]
+
+    first = others + formulas[:FORMULAS_PER_QUERY]
+    items = _fetch_pages(board["id"], first, _ITEM_FIELDS + (_UPDATE_FIELDS if with_updates else ""))
+    by_id = {it["id"]: it for it in items}
+    for i in range(FORMULAS_PER_QUERY, len(formulas), FORMULAS_PER_QUERY):
+        for extra in _fetch_pages(board["id"], formulas[i : i + FORMULAS_PER_QUERY], _VALUE_FIELDS):
+            if extra["id"] in by_id:  # an item added in the meantime is left out
+                by_id[extra["id"]]["column_values"] += extra["column_values"]
+
+    # Board order: by group position; the API keeps the order within a group.
+    group_position = {g["id"]: float(g["position"]) for g in board["groups"]}
+    items.sort(key=lambda it: group_position.get((it.get("group") or {}).get("id"), float("inf")))
+    return items
+
+
+def _fetch_pages(board_id, columns, fields):
+    """All items of the board with these fields, page by page."""
     page = _query(
         f"""query ($ids: [ID!], $columns: [String!], $limit: Int!) {{
               boards(ids: $ids) {{ items_page(limit: $limit) {{ cursor items {{ {fields} }} }} }}
             }}""",
-        {"ids": [board_id], "columns": wanted, "limit": PAGE_SIZE},
+        {"ids": [board_id], "columns": columns, "limit": PAGE_SIZE},
     )["boards"][0]["items_page"]
     items = page["items"]
     while page["cursor"]:
@@ -86,14 +123,10 @@ def fetch_board(board_id, titles, with_updates=False):
             f"""query ($cursor: String!, $columns: [String!], $limit: Int!) {{
                   next_items_page(cursor: $cursor, limit: $limit) {{ cursor items {{ {fields} }} }}
                 }}""",
-            {"cursor": page["cursor"], "columns": wanted, "limit": PAGE_SIZE},
+            {"cursor": page["cursor"], "columns": columns, "limit": PAGE_SIZE},
         )["next_items_page"]
         items += page["items"]
-
-    # Board order: by group position; the API keeps the order within a group.
-    group_position = {g["id"]: float(g["position"]) for g in board["groups"]}
-    items.sort(key=lambda it: group_position.get((it.get("group") or {}).get("id"), float("inf")))
-    return {"name": board["name"], "column_ids": column_ids, "items": items}
+    return items
 
 
 def cell_value(item, column_id):
