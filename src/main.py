@@ -34,6 +34,9 @@ def build_table(sync, board):
     if sync.get("story_link_column"):
         add_story_metrics(rows, header, sync["columns"].index(sync["story_link_column"]))
 
+    for title, link_column in sync.get("story_views_columns", {}).items():
+        add_story_views(rows, header, title, sync["columns"].index(link_column))
+
     if sync.get("updates_column"):
         header.append(sync["updates_column"])
         for row, item in zip(rows, board["items"]):
@@ -80,6 +83,21 @@ def add_story_metrics(rows, header, link_index):
             found = sorted((s for s in stories if s and s["thumbnail_url_abs"]), key=lambda s: s["timestamp_utc"] or datetime.max)
             if found:
                 row[header.index(config.STORY_THUMBNAIL_COLUMN)] = found[0]["thumbnail_url_abs"]
+
+
+def add_story_views(rows, header, title, link_index):
+    """Append a column with the total views of the story links in this row's cell. Empty when the database fails."""
+    numbers_per_row = [story_numbers(row[link_index]) for row in rows]
+    try:
+        metrics = fetch_story_metrics([n for numbers in numbers_per_row for n in numbers])
+    except Exception:
+        log.exception("Could not read the database; %s stays empty this round", title)
+        metrics = {}
+
+    header.append(title)
+    for row, numbers in zip(rows, numbers_per_row):
+        views = [metrics[n]["views"] for n in numbers if n in metrics and metrics[n]["views"] is not None]
+        row.append(sum(views) if views else "")
 
 
 def sort_rows(rows, index):
