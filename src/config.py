@@ -67,6 +67,8 @@ STORY_THUMBNAIL_COLUMN = "Thumbnail"  # filled with the thumbnail of the first s
 #                  (at 00:00, 03:00, 06:00, ... UTC).
 # post_link_column (optional): add INSTAGRAM_METRICS after the columns, looked up by the link in this column
 # story_link_column (optional): add STORY_METRICS after that, looked up by the story links in this column
+# story_views_columns (optional): {new column: link column}; adds a column with the total story views of the
+#                  story links in that link column (separate from Views)
 # updates_column (optional): add a column with this name holding all updates (comments) of the item, newest first
 # wrap_columns (optional): columns shown with text wrapping, so cells with several lines (e.g. links) show them all
 # sort_by (optional): a date column from columns; rows are sorted newest first, rows without a date last.
@@ -84,6 +86,7 @@ SYNCS = [
             "Account",
             "Post Link (My Del.)",
             "Post Link Story (My Del.)",
+            "Commercial - Post Link Story (My Del.)",
             "Tag post #",
             "Collab post #",
             "Collab post",
@@ -104,7 +107,8 @@ SYNCS = [
         ],
         "post_link_column": "Post Link (My Del.)",
         "story_link_column": "Post Link Story (My Del.)",
-        "wrap_columns": ["Post Link (My Del.)", "Post Link Story (My Del.)"],
+        "story_views_columns": {"Views Commercial Story": "Commercial - Post Link Story (My Del.)"},
+        "wrap_columns": ["Post Link (My Del.)", "Post Link Story (My Del.)", "Commercial - Post Link Story (My Del.)"],
         "sort_by": "Publish date",
     },
     {
